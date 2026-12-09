@@ -10,27 +10,33 @@ cmake --build build --config Release
 ctest --test-dir build -C Release
 ```
 
-The build makes `build\dist`, a folder ready to use:
+The build makes `build\dist`, ready to copy:
 
 ```
 dist\
-  WolfhoundSDK-Launcher.exe
-  WolfhoundSDK.dll
-  Data\game_scarlett_master-6af783d4.wsdb
-  Plugins\HelloTitle.dll
+  winmm.dll    the SDK
+  Data\        game_scarlett_master-6af783d4.wsdb
+  Plugins\     HelloTitle.dll, EngineThreads.dll, Profiler.dll (the examples)
 ```
 
-Copy it anywhere. `WolfhoundSDK.dll` finds `Data` and `Plugins` beside itself, and writes `WolfhoundSDK.log` there.
+## Install
 
-## Run
-
-Start your loader through the launcher, with the loader's own arguments after it:
+Copy all three beside your loader's executable, and start the loader as you always do:
 
 ```
-WolfhoundSDK-Launcher.exe C:\path\to\Wolfhound.exe
+<loader folder>\
+  Loader.exe (Wolfhound.exe, ...)
+  winmm.dll
+  Data\
+  Plugins\
 ```
 
-The launcher starts the loader suspended, loads `WolfhoundSDK.dll` into it, and lets it run. From there:
+`winmm.dll` is the SDK. Windows loads it in place of its own `winmm.dll` (a program finds a DLL in its own folder first); it forwards every winmm function to the real one, then starts the SDK. That works for any loader that imports or loads `winmm.dll`. Keep only the plugins you want in `Plugins`. The log is `WolfhoundSDK.log`, beside `winmm.dll`.
+
+- **Another winmm.dll mod already there?** Rename it to `winmm.chain.dll` and put the SDK's in its place: it forwards to `winmm.chain.dll` instead of the system's, so both run.
+- **Turning the SDK off** without removing files: set `WOLFHOUNDSDK_DISABLE=1`. `winmm.dll` then only forwards.
+
+## What happens next
 
 1. The SDK reads the databases in `Data`, and identifies the loader (by the [loader contract](Loader-Contract) if it implements it; otherwise by its executable's name and version).
 2. It waits for the title: the loader calls it back when the title is ready (contract), or the SDK looks for the title's headers in the process and waits until its code is in place and its imports are bound.
@@ -47,7 +53,3 @@ A run with the example plugin, under Wolfhound:
 [info] HelloTitle: the title is starting
 [info] HelloTitle: the title starts thread 1 at 0x55e8b00
 ```
-
-## Other ways in
-
-The launcher is one way to get `WolfhoundSDK.dll` into the loader's process. Anything that loads a DLL works: a loader that loads it itself, an injector, a proxy DLL. Load it early, before the title is mapped, so its hooks can go in before the title runs.
